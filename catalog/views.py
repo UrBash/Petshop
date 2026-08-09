@@ -1,5 +1,6 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from .models import Product
+from .utils.cart_calc import calculate_cart_total
 
 def home(request):
     return render(request, 'catalog/home.html')
@@ -65,15 +66,11 @@ def update_cart(request):
 
 
 def cart_detail(request):
-    """Страница корзины: расчёт итоговой цены и скидки"""
     cart = request.session.get('cart', {})
     items = []
-    subtotal = 0.0
 
     for product_id, data in cart.items():
-        # Пересчитываем стоимость позиции
         line_total = data['price'] * data['quantity']
-        subtotal += line_total
         items.append({
             'id': int(product_id),
             'name': data['name'],
@@ -82,16 +79,18 @@ def cart_detail(request):
             'line_total': line_total,
         })
 
-    # Пример простой скидки: если сумма больше 5000 ₽ — скидка 10%
-    discount_percent = 10 if subtotal > 5000 else 0
-    discount_amount = subtotal * (discount_percent / 100)
-    total = subtotal - discount_amount
+    cart_for_calc = [
+        {'price': item['price'], 'quantity': item['quantity']}
+        for item in items
+    ]
+
+    totals = calculate_cart_total(cart_for_calc)
 
     context = {
         'items': items,
-        'subtotal': subtotal,
-        'discount_percent': discount_percent,
-        'discount_amount': discount_amount,
-        'total': total,
+        'subtotal': totals['subtotal'],
+        'discount_percent': totals['discount_percent'],
+        'discount_amount': totals['discount_amount'],
+        'total': totals['total'],
     }
     return render(request, 'catalog/cart.html', context)
